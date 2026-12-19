@@ -493,6 +493,22 @@ html.locked body { overflow: hidden; }
 .pass-fields { display: grid; gap: 10px; margin-bottom: 8px; }
 .choice .pass-err { margin: 0 0 12px; min-height: 1.2em; white-space: normal; color: var(--danger); }
 .lock-tag { white-space: nowrap; }
+.sync-tag { white-space: nowrap; }
+#syncBtn { position: relative; }
+#syncDot.err { background: #ff6b6b; }
+html.compact .sync-tag, html.compact .lock-tag { display: none !important; }
+.sync-tag.err { color: #ffb4ab; font-weight: 600; }
+.btn-appbar.busy .icon { animation: spin 1s linear infinite; }
+#syncSetup { display: grid; gap: 12px; }
+#syncSetup[hidden], #syncOnBox[hidden] { display: none; }
+#syncSetup .btn { justify-self: start; }
+#syncInfo.bad { color: var(--danger); }
+#syncInfo { margin-bottom: 10px; }
+.warn-notice { margin: 0; background: var(--warn-soft); color: var(--warn); }
+.sync-help { font-size: 13.5px; color: var(--muted); }
+.sync-help summary { cursor: pointer; color: var(--accent-text); font-weight: 600; padding: 4px 0; }
+.sync-help ol { margin: 6px 0; padding-left: 20px; display: grid; gap: 4px; }
+.sync-help p { margin: 4px 0 0; }
 .lock-tag .icon.sm { width: 12px; height: 12px; margin: 0 2px 0 1px; vertical-align: -1px; }
 @media (pointer: coarse) {
   .cell, .search input, .input.mono { font-size: 16px; }
@@ -512,6 +528,7 @@ html.locked body { overflow: hidden; }
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 9.3 4.6 4.6 0 0 0 7 18.5z"/><path d="m9.5 13.5 2.5-2.5 2.5 2.5M12 11v5"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -560,12 +577,13 @@ html.locked body { overflow: hidden; }
       <div class="logo" aria-hidden="true"><svg class="icon"><use href="#i-house"/></svg></div>
       <div class="brand-text">
         <h1>Munich House Hunt</h1>
-        <p class="sub"><span id="countText">No houses yet</span> · <span class="save-state" id="saveState">Saved</span><span class="lock-tag" id="lockTag" hidden> · <svg class="icon sm"><use href="#i-lock"/></svg>Protected</span></p>
+        <p class="sub"><span id="countText">No houses yet</span> · <span class="save-state" id="saveState">Saved</span><span class="sync-tag" id="syncTag" hidden> · <span id="syncText"></span></span><span class="lock-tag" id="lockTag" hidden> · <svg class="icon sm"><use href="#i-lock"/></svg>Protected</span></p>
       </div>
     </div>
     <div class="appbar-actions">
       <button type="button" class="btn-appbar primary wide-only" id="addBtn" title="Add a house (N)"><svg class="icon"><use href="#i-plus"/></svg>Add house</button>
       <button type="button" class="btn-appbar wide-only" id="calBtn" title="Add all visits to your calendar (one .ics file)"><svg class="icon"><use href="#i-calplus"/></svg>Visits to Calendar</button>
+      <button type="button" class="btn-appbar" id="syncBtn" hidden aria-label="Sync now"><svg class="icon"><use href="#i-cloud"/></svg><span class="wide-only">Sync</span><span class="dot" id="syncDot" hidden></span></button>
       <button type="button" class="btn-appbar" id="savePageBtn" aria-label="Save page with your data" title="Save this page with all your houses in one .html file (⌘S)"><svg class="icon"><use href="#i-download"/></svg><span class="wide-only">Save page</span><span class="dot" id="menuDot" hidden></span></button>
       <button type="button" class="btn-appbar icon-only" id="menuBtn" aria-label="Menu: office, import and transfer" title="Office, import &amp; transfer"><svg class="icon"><use href="#i-more"/></svg></button>
     </div>
@@ -817,6 +835,40 @@ html.locked body { overflow: hidden; }
           <button type="button" class="menu-item danger" data-act="lock-remove" hidden><svg class="icon"><use href="#i-x"/></svg><span class="t">Remove password</span></button>
         </div>
         <p class="hint" id="lockInfo"></p>
+      </section>
+      <section class="menu-section" id="syncSection">
+        <h3>Sync between devices</h3>
+        <div id="syncSetup">
+          <p class="hint">Keep your houses the same on your computer and your phone, through your GitHub repository. They are uploaded only encrypted with your password, and every device syncs by itself.</p>
+          <p class="notice warn-notice" id="syncNeedLock" hidden>Turn on the password first (Password, above): houses are synced only encrypted.</p>
+          <div class="field">
+            <label class="label" for="syncRepo">GitHub repository</label>
+            <input class="input" id="syncRepo" placeholder="owner/repository" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label class="label" for="syncToken">Access token</label>
+            <input class="input" id="syncToken" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </div>
+          <details class="sync-help">
+            <summary>How to get an access token</summary>
+            <ol>
+              <li>On github.com: your picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
+              <li>Repository access: “Only select repositories” → this repository.</li>
+              <li>Permissions → Repository permissions → Contents: “Read and write”.</li>
+              <li>Generate it, copy it and paste it here. Use the same token on your other devices (on the iPhone, paste it with Universal Clipboard).</li>
+            </ol>
+            <p>Without a token, a device can only download the houses, and only if the repository is public.</p>
+          </details>
+          <button type="button" class="btn primary" id="syncConnect" data-act="sync-connect">Connect this device</button>
+        </div>
+        <div id="syncOnBox" hidden>
+          <p class="hint" id="syncInfo"></p>
+          <div class="menu-list">
+            <button type="button" class="menu-item" data-act="sync-now"><svg class="icon"><use href="#i-cloud"/></svg><span><span class="t">Sync now</span><span class="d">Also happens by itself a few seconds after each change and when you open the page</span></span></button>
+            <button type="button" class="menu-item danger" data-act="sync-off"><svg class="icon"><use href="#i-x"/></svg><span class="t">Disconnect this device</span></button>
+          </div>
+        </div>
+        <p class="status" id="syncStatus" role="status"></p>
       </section>
       <section class="menu-section">
         <h3>Backup &amp; transfer</h3>
@@ -1551,6 +1603,7 @@ function markChanged() {
   if (!state.meta.dirtySince) state.meta.dirtySince = now;
   scheduleSave();
   hooks.changed();
+  hooks.localChange();
 }
 function markBackedUp() {
   state.meta.lastBackupAt = Date.now();
@@ -1586,7 +1639,7 @@ function setSaveState(kind, err) {
   }
 }
 /* Hooks the view layer fills in (keeps the storage code independent of the UI). */
-var hooks = { changed: function () {}, externalChange: function () {}, storageProblem: function () {}, storageOk: function () {}, needPassword: function () {} };
+var hooks = { changed: function () {}, externalChange: function () {}, storageProblem: function () {}, storageOk: function () {}, needPassword: function () {}, localChange: function () {} };
 
 /* =====================================================================
    View: shared
@@ -1611,7 +1664,8 @@ function cacheEls() {
    'fAuto', 'fAutoMain', 'fAutoSub', 'fAutoBtn', 'fAutoUse', 'officeGeo', 'autoCalcToggle',
    'distDlg', 'distIntro', 'distRun', 'distFill', 'distStatus', 'distList', 'distNote',
    'lockScreen', 'lockForm', 'lockMsg', 'lockPass', 'lockBtn', 'lockErr', 'lockInfo', 'lockTag',
-   'passDlg', 'passForm', 'passTitle', 'passMsg', 'passCur', 'passNew', 'passNew2', 'passErr', 'passOk'
+   'passDlg', 'passForm', 'passTitle', 'passMsg', 'passCur', 'passNew', 'passNew2', 'passErr', 'passOk',
+   'syncBtn', 'syncDot', 'syncTag', 'syncText', 'syncSetup', 'syncOnBox', 'syncRepo', 'syncToken', 'syncConnect', 'syncNeedLock', 'syncInfo', 'syncStatus'
   ].forEach(function (id) { els[id] = $(id); });
 }
 function applyLayout() {
@@ -2506,6 +2560,8 @@ function openMenu(o) {
   vb.querySelector('.d').textContent = up ? 'One .ics file with the ' + plural(up, 'upcoming visit') + ' — opens in Apple Calendar (also Google Calendar, Outlook)' : 'No upcoming visits yet — past visits are not exported';
   updateBackupInfo();
   renderLockMenu();
+  renderSyncMenu();
+  setSyncStatus('');
   els.iosTip.textContent = IS_IOS && !IS_STANDALONE
     ? ' Tip for iPhone: tap Share → “Add to Home Screen” to open it like an app. Safari may delete data of websites you haven’t opened for 7 days; the Home Screen app is not affected — but it has its own separate storage, so move your houses there with Copy data / Paste data.'
     : '';
@@ -2600,6 +2656,7 @@ function onMenuAction(act, btn) {
       els.fileInput.click();
       break;
     case 'lock-set': case 'lock-change': case 'lock-remove': case 'lock-now': onLockAction(act); break;
+    case 'sync-connect': case 'sync-now': case 'sync-off': onSyncAction(act); break;
     case 'copy': {
       if (lock.on && lock.key) { copyProtected(); break; }
       var text = JSON.stringify(exportPayload());
@@ -4208,6 +4265,7 @@ function unlockSoft(pw) {
   return openWith(env, pw).then(function (r) {
     var other = parseStored(r.txt);
     adoptKey(r.key, unb64(env.salt), envIter(env));
+    resealToken();
     if (raw && parseEnvelope(raw)) lastWritten = raw;
     if (other) absorb(other);
     lock.soft = null;
@@ -4281,6 +4339,7 @@ function enableLock(pw) {
   var saltBytes = crypto.getRandomValues(new Uint8Array(16));
   return deriveKey(pw, saltBytes, LOCK_ITER).then(function (key) {
     adoptKey(key, saltBytes, LOCK_ITER);
+    syncRekeyed();
     return whenSaved().then(function () { saveNow(); return whenSaved(); });
   });
 }
@@ -4291,6 +4350,7 @@ function disableLock(cur) {
   return verifyPassword(cur).then(function () {
     return whenSaved().then(function () {
       lock.on = false; lock.key = null; lock.salt = null; lock.check = null;
+      disconnectSync();   /* houses are synced only encrypted */
       renderLockTag();
       saveNow();
     });
@@ -4317,7 +4377,8 @@ function onLockAction(act) {
     }).then(function (ok) { if (ok) { renderLockMenu(); setMenuStatus('Password changed ✓ Use “Save page” to save a copy with the new password.'); } });
   } else if (act === 'lock-remove') {
     askPassword({
-      title: 'Remove the password', message: 'Your houses will be saved without encryption on this device, and pages you save from now on will not be protected.',
+      title: 'Remove the password', message: 'Your houses will be saved without encryption on this device, and pages you save from now on will not be protected.' +
+        (syncConfigured() ? ' This device also stops syncing (houses are synced only encrypted).' : ''),
       cur: true, ok: 'Remove password', danger: true,
       run: function (v) { return disableLock(v.cur); }
     }).then(function (ok) { if (ok) { renderLockMenu(); setMenuStatus('Password removed.'); } });
@@ -4332,6 +4393,349 @@ function renderLockMenu() {
     : 'Off: anyone who opens this page on this device, or a page you saved, can see your houses.';
 }
 function renderLockTag() { if (els.lockTag) els.lockTag.hidden = !lock.on; }
+
+/* =====================================================================
+   Sync between devices through the user's own GitHub repository.
+   The houses travel only encrypted (same password as the page): data.json on a separate "data" branch,
+   always a single commit (replaced at every upload), so the repository doesn't grow and GitHub Pages
+   doesn't rebuild. Uploading needs a GitHub access token on the device (kept encrypted with the password,
+   never uploaded). On a public repository a device without a token can still download the latest data.
+   ===================================================================== */
+var SYNC_KEY = 'munichHouseHunt:sync:v1', SYNC_BRANCH = 'data', SYNC_FILE = 'data.json', SYNC_API = 'https://api.github.com';
+var SYNC_DELAY = 8000, SYNC_CHECK = 60000, SYNC_CHECK_RO = 300000;
+var sync = { repo: '', tokenEnv: null, token: '', base: null, fp: '', lastAt: 0, lastCheck: 0, err: '', busy: false,
+             running: null, again: false, timer: null, forcePush: false, ready: false };
+
+function syncErr(msg, extra) { var e = new Error(msg); if (extra) Object.assign(e, extra); return e; }
+function loadSyncConfig() {
+  try {
+    var c = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+    if (!c || typeof c !== 'object') return;
+    sync.repo = typeof c.repo === 'string' ? c.repo : '';
+    sync.tokenEnv = isEnvelope(c.tokenEnv) ? c.tokenEnv : null;
+    sync.base = typeof c.base === 'string' ? c.base : null;
+    sync.fp = typeof c.fp === 'string' ? c.fp : '';
+    sync.lastAt = cleanTs(c.lastAt, 0);
+  } catch (e) { /* no sync */ }
+}
+function saveSyncConfig() {
+  try {
+    if (!sync.repo) { localStorage.removeItem(SYNC_KEY); return; }
+    localStorage.setItem(SYNC_KEY, JSON.stringify({ v: 1, repo: sync.repo, tokenEnv: sync.tokenEnv, base: sync.base, fp: sync.fp, lastAt: sync.lastAt }));
+  } catch (e) { /* ignore */ }
+}
+/* owner/repo of a GitHub Pages address, e.g. https://name.github.io/my-repo/ */
+function pagesRepo() {
+  var host = location.hostname || '';
+  if (!/\.github\.io$/i.test(host)) return '';
+  var owner = host.split('.')[0], seg = (location.pathname.split('/')[1] || '');
+  return owner + '/' + (seg && !/\.html?$/i.test(seg) ? seg : host);
+}
+function syncConfigured() { return !!sync.repo; }
+function canPush() { return !!sync.token; }
+function syncActive() { return syncConfigured() && sync.ready && !!lock.key && !lockMode; }
+function fingerprint() {
+  var hs = state.houses.map(function (x) { return x.id + ':' + x.updatedAt; }).sort().join(',');
+  var ts = state.deleted.map(function (d) { return d.id + ':' + d.deletedAt + ':' + (d.restoredAt || 0); }).sort().join(',');
+  return hs + '|' + ts + '|' + state.settings.officeUpdatedAt;
+}
+function syncDirty() { return syncConfigured() && fingerprint() !== sync.fp; }
+
+/* ---------- GitHub REST API ---------- */
+function gh(method, path, body, raw) {
+  var headers = { 'Accept': raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' };
+  if (sync.token) headers.Authorization = 'Bearer ' + sync.token;
+  if (body) headers['Content-Type'] = 'application/json';
+  var opts = { method: method, headers: headers, cache: 'no-store', credentials: 'omit', mode: 'cors' };
+  if (body) opts.body = JSON.stringify(body);
+  if (typeof window.fetch !== 'function') return Promise.reject(syncErr('This browser can’t sync.'));
+  return window.fetch(SYNC_API + path, opts).then(function (res) {
+    return res.text().then(function (txt) {
+      if (!res.ok) throw ghError(res.status, txt, res);
+      if (raw) return txt;
+      try { return txt ? JSON.parse(txt) : null; } catch (e) { throw syncErr('GitHub sent an answer that could not be read.'); }
+    });
+  }, function () { throw syncErr('Couldn’t reach GitHub — check the connection.', { offline: true }); });
+}
+function ghError(status, txt, res) {
+  var msg = '';
+  try { msg = (JSON.parse(txt) || {}).message || ''; } catch (e) { msg = ''; }
+  var rate = res && res.headers && res.headers.get && res.headers.get('x-ratelimit-remaining') === '0';
+  var text = status === 401 ? 'GitHub didn’t accept the access token (wrong or expired) — connect this device again with a new token.'
+    : status === 403 && rate ? 'Too many requests to GitHub for now — sync will try again later.'
+    : status === 403 ? 'The access token can’t write to this repository — give it “Contents: Read and write”.'
+    : status === 404 ? 'Repository not found — check its name, and that the token has access to it.'
+    : 'GitHub answered with an error (' + status + (msg ? ': ' + msg : '') + ').';
+  return syncErr(text, { status: status, conflict: status === 409 || status === 422 });
+}
+function repoPath() { return '/repos/' + sync.repo; }
+/* Text of the raw-content answer; copes with servers that send the JSON description instead. */
+function rawText(txt) {
+  var t = String(txt || '');
+  if (t.indexOf('"hhenc"') !== -1) return t;
+  try {
+    var o = JSON.parse(t);
+    if (o && o.encoding === 'base64' && typeof o.content === 'string') return new TextDecoder().decode(unb64(o.content.replace(/\s+/g, '')));
+  } catch (e) { /* not JSON */ }
+  return t;
+}
+function headSha() {
+  return gh('GET', repoPath() + '/git/ref/heads/' + SYNC_BRANCH).then(function (ref) {
+    return ref && ref.object && ref.object.sha || null;
+  }, function (e) { if (e.status === 404) return null; throw e; });
+}
+function syncPull(full) {
+  return headSha().then(function (sha) {
+    if (!sha) return { sha: null };
+    if (sha === sync.base && !full) return { sha: sha, same: true };
+    return gh('GET', repoPath() + '/contents/' + SYNC_FILE + '?ref=' + sha, null, true).then(function (txt) { return { sha: sha, txt: rawText(txt) }; },
+      function (e) { if (e.status === 404) return { sha: sha }; throw e; });
+  });
+}
+/* Upload = a new one-commit "data" branch with only data.json, after checking nobody uploaded meanwhile. */
+function syncPush(baseSha) {
+  var G = repoPath() + '/git/';
+  return sealText(JSON.stringify(exportPayload()), lock.key, lock.salt, lock.iter).then(function (envText) {
+    return gh('POST', G + 'blobs', { content: envText, encoding: 'utf-8' });
+  }).then(function (b) {
+    return gh('POST', G + 'trees', { tree: [{ path: SYNC_FILE, mode: '100644', type: 'blob', sha: b.sha }] });
+  }).then(function (t) {
+    return gh('POST', G + 'commits', { message: 'Update data', tree: t.sha, parents: [] });
+  }).then(function (c) {
+    return headSha().then(function (cur) {
+      if (cur !== baseSha) throw syncErr('Changed meanwhile', { conflict: true });
+      return (cur ? gh('PATCH', G + 'refs/heads/' + SYNC_BRANCH, { sha: c.sha, force: true })
+                  : gh('POST', G + 'refs', { ref: 'refs/heads/' + SYNC_BRANCH, sha: c.sha })).then(function () { return c.sha; });
+    });
+  });
+}
+/* The synced file: same password → open it; otherwise the password was changed elsewhere → ask for it. */
+function openRemote(txt) {
+  var env = parseEnvelope(txt);
+  if (!env) return Promise.reject(syncErr('The synced data on GitHub is not in the expected format, so it was not used.'));
+  if (sameKey(env)) {
+    return openEnvelope(env, lock.key).then(dataFromText, function () { throw syncErr('The synced data on GitHub could not be opened.'); });
+  }
+  var out = null;
+  return askPassword({
+    title: 'Password of the synced houses',
+    message: 'Your houses on GitHub use a different password — it was probably changed on another device. Enter that password to sync.',
+    cur: true, curLabel: 'Password', ok: 'Sync',
+    run: function (v) {
+      return openWith(env, v.cur).then(function (r) {
+        out = dataFromText(r.txt);
+        adoptKey(r.key, unb64(env.salt), envIter(env));
+        scheduleSave();
+        return resealToken();
+      });
+    }
+  }).then(function (ok) {
+    if (!ok) throw syncErr('Sync paused: the password of the synced houses was not entered.', { paused: true });
+    return out;
+  });
+}
+function aheadOfRemote(r) {
+  var inc = new Map();
+  r.houses.forEach(function (x) { inc.set(x.id, x.updatedAt); });
+  if (state.houses.some(function (x) { var u = inc.get(x.id); return u === undefined || x.updatedAt > u; })) return true;
+  var theirs = tombMap(r.deleted, new Map()), ahead = false;
+  tombMap(state.deleted, new Map()).forEach(function (t, id) { var o = theirs.get(id); if (!o || t.at > o.at || t.re > o.re) ahead = true; });
+  return ahead || state.settings.officeUpdatedAt > (r.settings.officeUpdatedAt || 0);
+}
+function mergeRemote(data) {
+  var before = state.houses;
+  var m = mergeInto(state, data);
+  state.houses = m.houses; state.deleted = m.deleted;
+  pruneTombstones();
+  var st = diffStats(before, state.houses), office = adoptOffice(data);
+  if (st.added + st.updated + st.removed > 0 || office) { scheduleSave(); hooks.externalChange(); }
+  return st;
+}
+
+/* ---------- One sync: download & merge, then upload if this device has something new ---------- */
+function syncNow() {
+  if (!syncActive()) return Promise.resolve({ skipped: true });
+  if (sync.running) { sync.again = true; return sync.running; }
+  clearTimeout(sync.timer); sync.timer = null;
+  sync.busy = true;
+  renderSync();
+  var report = { added: 0, updated: 0, removed: 0, pushed: false }, tries = 0;
+  function round() {
+    return syncPull(tries > 0).then(function (r) {
+      return (r.txt ? openRemote(r.txt) : Promise.resolve(null)).then(function (remote) {
+        if (remote) { var st = mergeRemote(remote); report.added += st.added; report.updated += st.updated; report.removed += st.removed; }
+        var fp = fingerprint();
+        var push = canPush() && (sync.forcePush || !r.sha || (remote ? aheadOfRemote(remote) : (r.txt === undefined && !r.same) || fp !== sync.fp));
+        if (!push) { if (r.sha) sync.base = r.sha; sync.fp = fp; return; }
+        return syncPush(r.sha).then(function (sha) { sync.base = sha; sync.fp = fp; sync.forcePush = false; report.pushed = true; });
+      });
+    }).catch(function (e) {
+      if (e.conflict && ++tries < 4) return round();
+      throw e;
+    });
+  }
+  var job = round().then(function () {
+    sync.lastAt = sync.lastCheck = Date.now();
+    sync.err = '';
+    return report;
+  }, function (e) {
+    sync.err = e.message;
+    throw e;
+  });
+  sync.running = job.then(done, function (e) { done(); throw e; });
+  function done(r) {
+    sync.busy = false;
+    sync.running = null;
+    saveSyncConfig();
+    renderSync();
+    if (sync.again) { sync.again = false; syncSoon(400); }
+    return r;
+  }
+  return sync.running;
+}
+function syncSoon(ms) {
+  if (!syncActive()) return;
+  clearTimeout(sync.timer);
+  sync.timer = setTimeout(function () { sync.timer = null; syncNow().catch(function () { /* shown in the header */ }); }, ms == null ? SYNC_DELAY : ms);
+  renderSync();
+}
+function syncTick() {
+  if (!syncActive() || sync.busy || document.visibilityState === 'hidden') return;
+  var every = canPush() ? SYNC_CHECK : SYNC_CHECK_RO;
+  if (syncDirty() && canPush()) syncSoon(0);
+  else if (Date.now() - sync.lastCheck > every) syncSoon(0);
+}
+function syncOnVisible(visible) {
+  if (!syncActive()) return;
+  if (!visible) { if (syncDirty() && canPush()) syncNow().catch(function () {}); return; }
+  if (Date.now() - sync.lastCheck > 20000) syncSoon(0);
+}
+/* After the password: read the token, then sync. */
+function syncStart() {
+  if (!syncConfigured() || !lock.key) { renderSync(); return; }
+  var t = sync.tokenEnv && sameKey(sync.tokenEnv) ? openEnvelope(sync.tokenEnv, lock.key) : Promise.resolve('');
+  t.then(function (token) {
+    sync.token = token || '';
+    if (sync.tokenEnv && !token) sync.err = 'Connect this device again (menu ⋯ → Sync): its access token could not be read.';
+    sync.ready = true;
+    renderSync();
+    syncSoon(300);
+  }, function () {
+    sync.token = '';
+    sync.ready = true;
+    sync.err = 'Connect this device again (menu ⋯ → Sync): its access token could not be read.';
+    renderSync();
+    syncSoon(300);
+  });
+}
+function resealToken() {
+  if (!sync.token || !lock.key) return Promise.resolve();
+  return sealText(sync.token, lock.key, lock.salt, lock.iter).then(function (e) { sync.tokenEnv = JSON.parse(e); saveSyncConfig(); });
+}
+/* The password changed on this device: keep the token readable and upload the houses with the new password. */
+function syncRekeyed() {
+  if (!syncConfigured()) return;
+  resealToken();
+  sync.forcePush = true;
+  syncSoon(1000);
+}
+function connectSync(repo, token) {
+  repo = String(repo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  token = String(token || '').trim();
+  if (!lock.on || !lock.key) return Promise.reject(syncErr('Turn on the password first (above): your houses are uploaded only encrypted.'));
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)) return Promise.reject(syncErr('Write the repository as owner/name, e.g. your-name/your-repository.'));
+  var prev = { repo: sync.repo, token: sync.token, tokenEnv: sync.tokenEnv, base: sync.base, fp: sync.fp, ready: sync.ready };
+  sync.repo = repo; sync.token = token;
+  return gh('GET', repoPath()).then(function () {
+    return token ? sealText(token, lock.key, lock.salt, lock.iter).then(JSON.parse) : null;
+  }).then(function (env) {
+    sync.tokenEnv = env; sync.base = null; sync.fp = ''; sync.err = ''; sync.ready = true;
+    saveSyncConfig();
+    return syncNow();
+  }).catch(function (e) {
+    if (!sync.lastAt || sync.repo !== prev.repo) Object.assign(sync, prev);
+    saveSyncConfig();
+    renderSync();
+    if (e.status === 404 && !token) throw syncErr('Repository not found. If it is private, add an access token.');
+    throw e;
+  });
+}
+function disconnectSync() {
+  clearTimeout(sync.timer);
+  sync.repo = ''; sync.token = ''; sync.tokenEnv = null; sync.base = null; sync.fp = ''; sync.lastAt = 0; sync.err = ''; sync.ready = false;
+  saveSyncConfig();
+  renderSync();
+}
+
+/* ---------- Header and menu ---------- */
+function syncLabel() {
+  if (!syncConfigured()) return '';
+  if (!sync.ready) return 'Sync after unlock';
+  if (sync.busy) return 'Syncing…';
+  if (sync.err) return 'Sync failed';
+  if (syncDirty() && canPush()) return 'Not synced yet';
+  if (!sync.lastAt) return 'Not synced yet';
+  var d = new Date(sync.lastAt), today = isoDate(d) === isoDate(new Date());
+  return 'Synced ' + (today ? '' : euroDate(d) + ' ') + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + (canPush() ? '' : ' (download only)');
+}
+function renderSync() {
+  if (!els.syncBtn) return;
+  var on = syncConfigured() && lock.on;
+  els.syncBtn.hidden = !on;
+  els.syncTag.hidden = !on;
+  els.syncText.textContent = syncLabel();
+  els.syncTag.classList.toggle('err', !!sync.err);
+  els.syncBtn.classList.toggle('busy', sync.busy);
+  var pending = !sync.busy && !sync.err && sync.ready && canPush() && syncDirty();
+  els.syncDot.hidden = !(sync.err || pending);
+  els.syncDot.classList.toggle('err', !!sync.err);
+  els.syncBtn.title = sync.err ? sync.err : 'Sync with your other devices now (GitHub: ' + sync.repo + ')';
+  if (els.menu && els.menu.open) renderSyncMenu();
+}
+function renderSyncMenu() {
+  var on = syncConfigured();
+  els.syncSetup.hidden = on;
+  els.syncOnBox.hidden = !on;
+  if (!on) {
+    if (!els.syncRepo.value) els.syncRepo.value = pagesRepo();
+    els.syncNeedLock.hidden = lock.on;
+    return;
+  }
+  els.syncInfo.textContent = 'Connected to ' + sync.repo + (canPush() ? '' : ' — download only: changes made here are not uploaded (connect with a token to upload them)') +
+    '. ' + (sync.err ? sync.err : sync.lastAt ? 'Last sync: ' + fmtDateTime(sync.lastAt) + '.' : '');
+  els.syncInfo.classList.toggle('bad', !!sync.err);
+}
+function onSyncButton() {
+  if (!syncConfigured()) { openMenu({ reason: 'Connect this device to sync your houses.' }); return; }
+  if (!syncActive()) return;
+  syncNow().then(function (r) {
+    if (!r || r.skipped) return;
+    var got = r.added + r.updated + r.removed;
+    toast('Synced ✓' + (got ? ' — ' + [r.added ? r.added + ' new' : '', r.updated ? r.updated + ' updated' : '', r.removed ? r.removed + ' removed' : ''].filter(Boolean).join(', ') + ' from your other devices' : '') +
+          (r.pushed ? (got ? '; your changes uploaded.' : ' — your changes are uploaded.') : got ? '.' : ' — everything was already up to date.'), { duration: 5000 });
+  }, function (e) { toast('Sync failed: ' + e.message, { duration: 7000 }); });
+}
+function onSyncAction(act) {
+  if (act === 'sync-connect') {
+    els.syncConnect.disabled = true;
+    setSyncStatus('Connecting…');
+    connectSync(els.syncRepo.value, els.syncToken.value).then(function (r) {
+      els.syncToken.value = '';
+      renderSyncMenu();
+      setSyncStatus('Connected ✓ ' + (r && r.pushed ? 'Your houses are uploaded (encrypted).' : 'Your houses are in sync.'));
+    }, function (e) { setSyncStatus(e.message, true); }).then(function () { els.syncConnect.disabled = false; });
+  } else if (act === 'sync-now') {
+    setSyncStatus('Syncing…');
+    syncNow().then(function () { setSyncStatus('Synced ✓'); }, function (e) { setSyncStatus(e.message, true); });
+  } else if (act === 'sync-off') {
+    choose({
+      title: 'Disconnect this device?',
+      message: 'This device stops syncing and forgets its access token. Your houses stay here and on GitHub.',
+      choices: [{ label: 'Disconnect', value: 'off', kind: 'danger' }, { label: 'Cancel', value: 'cancel', kind: 'ghost', safe: true }]
+    }).then(function (v) { if (v === 'off') { disconnectSync(); setSyncStatus('Disconnected.'); } });
+  }
+}
+function setSyncStatus(msg, bad) { els.syncStatus.textContent = msg || ''; els.syncStatus.classList.toggle('bad', !!bad); }
 
 /* =====================================================================
    Excel export (.xlsx = zipped SpreadsheetML; tiny "store-only" zip writer, no libraries)
@@ -4504,6 +4908,9 @@ function buildXlsx(list) {
 function bind() {
   hooks.changed = function () { renderHeader(); renderBanners(); };
   hooks.needPassword = function (env) { showLock({ soft: env }); };
+  hooks.localChange = function () { if (syncActive()) syncSoon(); };
+  els.syncBtn.addEventListener('click', onSyncButton);
+  setInterval(syncTick, 15000);
   els.lockForm.addEventListener('submit', onLockSubmit);
   hooks.externalChange = function () {
     var a = document.activeElement;
@@ -4803,6 +5210,7 @@ function bind() {
   });
   window.addEventListener('pagehide', flushSave);
   document.addEventListener('visibilitychange', function () {
+    syncOnVisible(document.visibilityState !== 'hidden');
     if (document.visibilityState === 'hidden') flushSave();
     else if (isoDate(new Date()) !== lastRenderDay && !openDialogs().length) render();
   });
@@ -4827,6 +5235,7 @@ function finishStart(embData, note) {
   render();
   var msg = [embeddedMsg, note].filter(Boolean).join(' ');
   if (msg) toast(msg, { duration: note ? 9000 : 6000 });
+  syncStart();
 }
 /* Another window saved protected data. */
 function onStoredEnvelope(raw, env) {
@@ -4850,6 +5259,7 @@ function init() {
   else storageMessage = 'This browser is not saving data (private browsing or storage disabled). Your changes will be lost when you close the page — use “Save page” to keep them in a file.';
   if (storageFullAtStart) storageMessage = 'This browser’s storage is full, so new changes cannot be saved here. Use “Save page” to keep them in a file, then free up space (e.g. delete other websites’ data).';
   startEmbedded = readEmbedded();
+  loadSyncConfig();
   bind();
   if (lock.storedEnv || (startEmbedded && startEmbedded.env)) showLock();
   else finishStart(startEmbedded && startEmbedded.data);
@@ -4872,6 +5282,10 @@ function init() {
       departure: function () { var d = commuteDeparture(new Date()); return { iso: d.date.toISOString(), day: d.day }; },
       report: buildReport,
       requests: function () { return netLog.map(function (e) { return Object.assign({}, e); }); }
+    }),
+    sync: Object.freeze({
+      now: function () { return syncNow(); },
+      info: function () { return { repo: sync.repo, ready: sync.ready, canPush: canPush(), base: sync.base, lastAt: sync.lastAt, err: sync.err, dirty: syncDirty(), label: syncLabel() }; }
     })
   });
 }
